@@ -140,6 +140,21 @@ To keep this repository **100% legal, license-compliant, and safe**, the followi
 
 ---
 
+## Build Journey & Social Updates
+
+This entire build was documented live as it progressed on Threads (**[@ybaaal](https://www.threads.com/@ybaaal)**). Below are the two milestone updates from the original build (translated from Bahasa Indonesia to English):
+
+1. **Milestone 1 — Initial macOS Sequoia Boot & Debugging Breakthrough** ([View on Threads](https://www.threads.com/@ybaaal/post/DgVgLRlEm1F))
+   > *"Crazy Gemini Neon! Previously, trying to build and install macOS from Windows using Codex got stuck going back and forth for 3 days. Switching to Neon — prompting with Opus 5.5, executing with Neon (xhigh), and debugging for roughly 7 hours — pulled it off!"*
+
+2. **Milestone 2 — Unlocking Internal Display Metal 3 on a MUX-less Laptop via `PrimeBridge`** ([View on Threads](https://www.threads.com/@ybaaal/post/DgXAPoFkR8l))
+   > *"Update: This laptop is MUX-less, yet using the open-source [`PrimeBridge`](https://github.com/myvoow/PrimeBridge) project makes it possible to drive the internal display directly with the NVIDIA dGPU without needing an external monitor! (Prompt: Opus 5.5 | Execution: Neon xhigh)"*
+
+3. **Final Verified Result (This Repository)**
+   - Standalone internal NVMe dual-boot (**macOS 15.8.3 Sequoia `Sealed: Yes`** alongside untouched **Windows 11**), RTX 4050 Metal 3 + True 2x Retina HiDPI on the internal panel, native Sequoia Wi-Fi 6 (`AirportRTW V2.3.3`), full Bluetooth 5.x (`RTLBluetoothFirmware`), ALC245 internal speakers + headset, and reproducible bilingual guides & AI-agent prompts for everyone!
+
+---
+
 ## Credits & Upstream Projects
 
 Massive thanks to the open-source Hackintosh & driver communities who made AMD Ryzen + NVIDIA RTX macOS possible:
