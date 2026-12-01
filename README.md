@@ -95,8 +95,10 @@ Plan your drives before touching any partition:
 ├── .gitignore                         # Blocks binaries, personal configs, firmware blobs
 ├── .github/ISSUE_TEMPLATE/            # Hardware success report & troubleshooting forms
 ├── assets/
-│   ├── about-this-mac.png             # Verified About This Mac screenshot (name & serial redacted)
-│   └── displays-hidpi.png             # Verified Internal FHD Retina HiDPI screenshot
+│   ├── about-this-mac.png                 # Verified About This Mac screenshot (name & serial redacted)
+│   ├── displays-hidpi.png                 # Verified Internal FHD Retina HiDPI screenshot
+│   ├── milestone1-hello-victus.jpg        # Milestone 1 photo: macOS Setup Hello screen on HP Victus 15
+│   └── milestone2-primebridge-victus.jpg  # Milestone 2 photo: RTX 4050 + PrimeBridge internal panel (redacted)
 ├── docs/
 │   ├── TUTORIAL-ID.md                 # Full step-by-step guide (Bahasa Indonesia)
 │   ├── TUTORIAL-EN.md                 # Full step-by-step guide (English)
@@ -152,6 +154,10 @@ This entire build was documented live as it progressed on Threads (**[@ybaaal](h
 
 3. **Final Verified Result (This Repository)**
    - Standalone internal NVMe dual-boot (**macOS 15.8.3 Sequoia `Sealed: Yes`** alongside untouched **Windows 11**), RTX 4050 Metal 3 + True 2x Retina HiDPI on the internal panel, native Sequoia Wi-Fi 6 (`AirportRTW V2.3.3`), full Bluetooth 5.x (`RTLBluetoothFirmware`), ALC245 internal speakers + headset, and reproducible bilingual guides & AI-agent prompts for everyone!
+
+| Milestone 1 — First macOS Sequoia Boot on HP Victus 15 | Milestone 2 — RTX 4050 Metal 3 via `PrimeBridge` (MUX-less) |
+| :---: | :---: |
+| <img src="assets/milestone1-hello-victus.jpg" alt="macOS Sequoia Hello Setup Screen on HP Victus 15" height="420" /> | <img src="assets/milestone2-primebridge-victus.jpg" alt="HP Victus 15 Running RTX 4050 Metal 3 and PrimeBridge on Internal Display" height="420" /> |
 
 ---
 
