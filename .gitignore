@@ -1,0 +1,34 @@
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+
+# Personal OpenCore EFI builds, backups & logs (NEVER commit personal SMBIOS!)
+EFI/
+EFI-backups/
+opencore-*.txt
+config.plist
+config.plist.before-*
+config.plist.nullmoth-*
+*.zip
+*.tar.gz
+*.tgz
+*.dmg
+*.pkg
+
+# Compiled kexts & build artifacts
+*.kext/
+*.efi
+*.o
+*.dSYM/
+
+# Generated / proprietary firmware blobs (MUST NEVER be committed!)
+*.bin
+RTLFirmwareData.hpp
+patches/RTLBluetoothFirmware-RTL8852BE/fw/
+patches/RTLBluetoothFirmware-RTL8852BE/RTLBluetoothFirmware.kext/
+
+# Python cache
+__pycache__/
+*.pyc

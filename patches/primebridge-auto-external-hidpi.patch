@@ -1,0 +1,321 @@
+--- a/PrimeBridge-source/src/BootFramebuffer.hpp
++++ b/PrimeBridge-source/src/BootFramebuffer.hpp
+@@ -9,6 +9,7 @@
+     void useBootMapping();
+     void drawTestPattern(uint32_t mode = 1, uint32_t fmt = 0);
+     void blitRow(uint32_t y, const uint32_t *srcRow, uint32_t w, uint32_t fmt);
++    void clearBlack();
+ 
+     void drawCalibration(uint32_t stage);
+ 
+--- a/PrimeBridge-source/src/BootFramebuffer.cpp
++++ b/PrimeBridge-source/src/BootFramebuffer.cpp
+@@ -189,3 +189,16 @@
+         dstRow[w - 1] = packPixel(srcRow[w - 1], fmt);
+     }
+ }
++
++void BootFramebuffer::clearBlack() {
++    if (!base_) return;
++    const uint32_t qwords = stride_ >> 3;
++    const uint32_t tail   = stride_ & 7u;
++    for (uint32_t y = 0; y < height_; y++) {
++        uint8_t *row = base_ + (uint64_t)y * stride_;
++        uint64_t *dst64 = reinterpret_cast<uint64_t *>(row);
++        for (uint32_t i = 0; i < qwords; i++) dst64[i] = 0;
++        for (uint32_t i = 0; i < tail; i++) row[(qwords << 3) + i] = 0;
++    }
++    __builtin_ia32_sfence();
++}
+--- a/PrimeBridge-source/src/PrimeBridge.hpp
++++ b/PrimeBridge-source/src/PrimeBridge.hpp
+@@ -37,6 +37,7 @@
+     void tickNullMoth(IOTimerEventSource *sender);
+     bool findNvidiaFramebuffer();
+     bool attachNvidiaScanout();
++    void rebuildScaleLut();
+     bool redirect(void *kva, uint64_t phys);
+     const void *ourKva() const;
+     uint32_t tickUs() const;
+@@ -59,6 +60,13 @@
+     uint8_t            *staging_         {nullptr};
+     uint8_t            *shadow_          {nullptr};
+     size_t              stagingSize_     {0};
++    uint32_t           *scaleRow_        {nullptr};
++    size_t              scaleRowBytes_   {0};
++    uint32_t           *scaleX0_         {nullptr};
++    uint16_t           *scaleWx_         {nullptr};
++    size_t              scaleLutCap_     {0};
++    uint8_t            *dirtyRows_       {nullptr};
++    size_t              dirtyRowsCap_    {0};
+     uint64_t            nvPhys_          {0};
+     uint64_t            nvSize_          {0};
+     uint64_t            nvAlloc_         {0};
+@@ -67,6 +75,8 @@
+     uint32_t            nvPitch_         {0};
+     bool                redirected_      {false};
+     bool                firstFrame_      {true};
++    bool                externalOnly_    {false};
++    uint32_t            externalStage_   {0};
+     uint32_t            mirrorExternal_  {0};
+     uint32_t            directVram_      {0};
+     uint32_t            pixelFmt_        {1};
+--- a/PrimeBridge-source/src/PrimeBridge.cpp
++++ b/PrimeBridge-source/src/PrimeBridge.cpp
+@@ -344,12 +344,59 @@
+     } else {
+         setProperty("PrimeMode", "direct-vram-fallback");
+     }
++
++    setProperty("NVFBWidth",  nvWidth_,  32);
++    setProperty("NVFBHeight", nvHeight_, 32);
++    setProperty("NVFBPitch",  nvPitch_,  32);
++    rebuildScaleLut();
+ 
+     redirected_ = true;
+     firstFrame_ = true;
+     return true;
+ }
++
++void PrimeBridge::rebuildScaleLut() {
++    const uint32_t dstW = fb_.width();
++    const uint32_t dstH = fb_.height();
++    if (nvWidth_ <= dstW && nvHeight_ <= dstH) {
++        setProperty("PrimeHiDPIScale", "1:1");
++        return;
++    }
++    if (!dstW || !dstH || !nvWidth_ || !nvHeight_) return;
+ 
++    const size_t needRow = (size_t)dstW * sizeof(uint32_t);
++    if (!scaleRow_ || scaleRowBytes_ < needRow) {
++        if (scaleRow_) IOFree(scaleRow_, scaleRowBytes_);
++        scaleRowBytes_ = needRow;
++        scaleRow_ = static_cast<uint32_t *>(IOMalloc(scaleRowBytes_));
++    }
++    if (!scaleX0_ || !scaleWx_ || scaleLutCap_ < dstW) {
++        if (scaleX0_) IOFree(scaleX0_, scaleLutCap_ * sizeof(uint32_t));
++        if (scaleWx_) IOFree(scaleWx_, scaleLutCap_ * sizeof(uint16_t));
++        scaleLutCap_ = dstW;
++        scaleX0_ = static_cast<uint32_t *>(IOMalloc(scaleLutCap_ * sizeof(uint32_t)));
++        scaleWx_ = static_cast<uint16_t *>(IOMalloc(scaleLutCap_ * sizeof(uint16_t)));
++    }
++    if (!dirtyRows_ || dirtyRowsCap_ < nvHeight_) {
++        if (dirtyRows_) IOFree(dirtyRows_, dirtyRowsCap_);
++        dirtyRowsCap_ = nvHeight_;
++        dirtyRows_ = static_cast<uint8_t *>(IOMalloc(dirtyRowsCap_));
++    }
++    if (!scaleRow_ || !scaleX0_ || !scaleWx_ || !dirtyRows_) return;
++
++    const int64_t maxFp = (int64_t)(nvWidth_ - 1) * 256LL;
++    for (uint32_t dx = 0; dx < dstW; dx++) {
++        const int64_t num = ((int64_t)(2 * dx + 1) * (int64_t)nvWidth_ * 128LL) / (int64_t)dstW - 128LL;
++        const uint64_t fp = num < 0 ? 0ULL : (num > maxFp ? (uint64_t)maxFp : (uint64_t)num);
++        scaleX0_[dx] = (uint32_t)(fp >> 8);
++        scaleWx_[dx] = (uint16_t)(fp & 0xFFu);
++    }
++    const bool exact2x = (nvWidth_ == dstW * 2 && nvHeight_ == dstH * 2);
++    setProperty("PrimeHiDPIScale", exact2x ? "box-2x2" : "bilinear");
++    logf("HiDPI downscaler active: %ux%u -> %ux%u (%s)",
++         nvWidth_, nvHeight_, dstW, dstH, exact2x ? "exact 2x2 box" : "bilinear");
++}
++
+ void PrimeBridge::probeIgpu() {
+     const bool haveRef = shadow_ && pixelFmt_ == 1 && nvPitch_ == fb_.stride() && nvHeight_ >= fb_.height();
+     const uint16_t dev = igpu_->configRead16(kIOPCIConfigDeviceID);
+@@ -530,12 +577,64 @@
+             logf("this NVRMFB does not publish nvfbforce-display (patched before PrimeBridge 0.5.1): "
+                  "a monitor plugged into the NVIDIA GPU would freeze once redirected");
+         if (realDisplay && !mirrorExternal_) {
+-            mirrorExternal_ = 1;
+-            logf("a display is plugged into the NVIDIA GPU (nvfbforce forced nothing): it keeps working, "
+-                 "and the panel mirrors its top-left %ux%u", fb_.width(), fb_.height());
++            externalOnly_ = true;
++            externalStage_ = 0;
++            fb_.clearBlack();
++            setProperty("PrimeMode", "external-only-waiting-iop");
++            logf("external display active on NVIDIA GPU (nvfbforce-display=0): blanked internal panel %ux%u and stepping aside (add primemirror=1 to mirror)",
++                 fb_.width(), fb_.height());
++            logFlush(false);
+         }
+     }
+ 
++    if (externalOnly_) {
++        if (externalStage_ == 0) {
++            int iopArmed = 0;
++            size_t iopSz = sizeof(iopArmed);
++            sysctlbyname("debug.nvaccel_iop", &iopArmed, &iopSz, nullptr, 0);
++            if (iopArmed != 1) {
++                if (++waitTicks_ == 1)
++                    logf("external-only: waiting for NVAccel present path (debug.nvaccel_iop %d)", iopArmed);
++                if (waitTicks_ >= 300) {
++                    logf("external-only: timed out waiting for debug.nvaccel_iop; leaving internal panel blanked");
++                    setProperty("PrimeMode", "external-only-timeout");
++                    logFlush();
++                    return;
++                }
++                t->setTimeoutMS(200);
++                return;
++            }
++            fb_.clearBlack();
++            externalStage_ = 1;
++            t->setTimeoutMS(500);
++            return;
++        }
++        if (externalStage_ == 1) {
++            fb_.clearBlack();
++            int noFlip = 0;
++            int flipSet = 0;
++            if (!PE_parse_boot_argn("-primeflipoff", &noFlip, sizeof(noFlip))) {
++                int one = 1;
++                if (sysctlbyname("debug.nvaccel_iop_flip", nullptr, nullptr, &one, sizeof(one)) == 0) {
++                    size_t fsz = sizeof(flipSet);
++                    sysctlbyname("debug.nvaccel_iop_flip", &flipSet, &fsz, nullptr, 0);
++                }
++            }
++            setProperty("PrimeMode", flipSet == 1 ? "external-only-native-flip" : "external-only-native");
++            setProperty("ExternalZeroCopyFlip", flipSet == 1);
++            logf("external-only: NVAccel present armed; internal panel blanked, zero-copy flip=%d (native external refresh rate)",
++                 flipSet);
++            logFlush();
++            externalStage_ = 2;
++            t->setTimeoutMS(2000);
++            return;
++        }
++        fb_.clearBlack();
++        logf("external-only: final internal panel blank pass done; timer stopped");
++        logFlush();
++        return;
++    }
++
+     if (!redirected_) {
+         int iopArmed = 0;
+         size_t iopSz = sizeof(iopArmed);
+@@ -584,7 +683,7 @@
+         return;
+     }
+ 
+-    if ((directKva_ || (statTick_ & 63u) == 0) && redirected_) {
++    if ((directKva_ || (statTick_ & 15u) == 0) && redirected_) {
+         NVRMVramRequest req {};
+         req.version = 2;
+         if (nvfb_->callPlatformFunction(symScanoutInfo_, false, &req, nullptr, nullptr, nullptr) == kIOReturnSuccess) {
+@@ -615,23 +714,95 @@
+         const bool newFrame = sysctlbyname("debug.nvaccel_iop_ok", &iopOk, &iopOkSz, nullptr, 0) != 0 || iopOk != iopOk_;
+         iopOk_ = iopOk;
+         uint8_t *mirrorDst = (staging_ && mirrorExternal_) ? origNvKva_ : nullptr;
+-        const uint32_t rows = mirrorDst ? nvHeight_ : h;
+-        const size_t cmpBytes = mirrorDst ? (size_t)nvWidth_ * 4 : rowBytes;
+-        for (uint32_t y = 0; (firstFrame_ || newFrame) && y < rows; y++) {
+-            const uint32_t *srcRow = reinterpret_cast<const uint32_t *>(srcBuf + (uint64_t)y * nvPitch_);
+-            uint32_t       *shdRow = shadow_ ? reinterpret_cast<uint32_t *>(shadow_ + (uint64_t)y * nvPitch_) : nullptr;
+-
+-            if (firstFrame_ || !shdRow || memcmp(srcRow, shdRow, cmpBytes) != 0) {
+-                if (shdRow) memcpy(shdRow, srcRow, cmpBytes);
+-                if (mirrorDst) memcpy(mirrorDst + (uint64_t)y * nvPitch_, srcRow, cmpBytes);
+-                if (y < h) {
++        const bool doScale = (nvWidth_ > fb_.width() || nvHeight_ > fb_.height()) &&
++                             scaleRow_ && scaleX0_ && scaleWx_ && dirtyRows_ && dirtyRowsCap_ >= nvHeight_;
++        if (doScale && (firstFrame_ || newFrame)) {
++            const uint32_t dstW = fb_.width();
++            const uint32_t dstH = fb_.height();
++            const size_t srcBytes = (size_t)nvWidth_ * 4;
++            bool anySrcDirty = firstFrame_;
++            for (uint32_t sy = 0; sy < nvHeight_; sy++) {
++                const uint32_t *sRow = reinterpret_cast<const uint32_t *>(srcBuf + (uint64_t)sy * nvPitch_);
++                uint32_t *dRow = shadow_ ? reinterpret_cast<uint32_t *>(shadow_ + (uint64_t)sy * nvPitch_) : nullptr;
++                const bool ch = firstFrame_ || !dRow || memcmp(sRow, dRow, srcBytes) != 0;
++                dirtyRows_[sy] = ch ? 1 : 0;
++                if (ch) {
++                    anySrcDirty = true;
++                    if (dRow) memcpy(dRow, sRow, srcBytes);
++                    if (mirrorDst) memcpy(mirrorDst + (uint64_t)sy * nvPitch_, sRow, srcBytes);
++                }
++            }
++            if (anySrcDirty) {
++                const bool exact2x = (nvWidth_ == dstW * 2 && nvHeight_ == dstH * 2);
++                const int64_t maxY = (int64_t)(nvHeight_ - 1) * 256LL;
++                for (uint32_t dy = 0; dy < dstH; dy++) {
++                    if (exact2x) {
++                        const uint32_t sy0 = dy * 2;
++                        const uint32_t sy1 = sy0 + 1;
++                        if (!firstFrame_ && !dirtyRows_[sy0] && !dirtyRows_[sy1]) continue;
++                        const uint32_t *r0 = reinterpret_cast<const uint32_t *>(srcBuf + (uint64_t)sy0 * nvPitch_);
++                        const uint32_t *r1 = reinterpret_cast<const uint32_t *>(srcBuf + (uint64_t)sy1 * nvPitch_);
++                        for (uint32_t dx = 0; dx < dstW; dx++) {
++                            const uint32_t sx = dx * 2;
++                            const uint32_t p00 = r0[sx], p01 = r0[sx + 1], p10 = r1[sx], p11 = r1[sx + 1];
++                            const uint32_t rb = (((p00 & 0x00FF00FFu) + (p01 & 0x00FF00FFu) +
++                                                  (p10 & 0x00FF00FFu) + (p11 & 0x00FF00FFu) + 0x00020002u) >> 2) & 0x00FF00FFu;
++                            const uint32_t g  = (((p00 & 0x0000FF00u) + (p01 & 0x0000FF00u) +
++                                                  (p10 & 0x0000FF00u) + (p11 & 0x0000FF00u) + 0x00000200u) >> 2) & 0x0000FF00u;
++                            scaleRow_[dx] = rb | g;
++                        }
++                    } else {
++                        const int64_t numY = ((int64_t)(2 * dy + 1) * (int64_t)nvHeight_ * 128LL) / (int64_t)dstH - 128LL;
++                        const uint64_t fpY = numY < 0 ? 0ULL : (numY > maxY ? (uint64_t)maxY : (uint64_t)numY);
++                        const uint32_t sy0 = (uint32_t)(fpY >> 8);
++                        const uint32_t sy1 = (sy0 + 1 < nvHeight_) ? sy0 + 1 : sy0;
++                        const uint32_t wy  = (uint32_t)(fpY & 0xFFu);
++                        const uint32_t iwy = 256u - wy;
++                        if (!firstFrame_ && !dirtyRows_[sy0] && !dirtyRows_[sy1]) continue;
++                        const uint32_t *r0 = reinterpret_cast<const uint32_t *>(srcBuf + (uint64_t)sy0 * nvPitch_);
++                        const uint32_t *r1 = reinterpret_cast<const uint32_t *>(srcBuf + (uint64_t)sy1 * nvPitch_);
++                        for (uint32_t dx = 0; dx < dstW; dx++) {
++                            const uint32_t sx0 = scaleX0_[dx];
++                            const uint32_t sx1 = (sx0 + 1 < nvWidth_) ? sx0 + 1 : sx0;
++                            const uint32_t wx  = scaleWx_[dx];
++                            const uint32_t iwx = 256u - wx;
++                            const uint32_t p00 = r0[sx0], p01 = r0[sx1];
++                            const uint32_t p10 = r1[sx0], p11 = r1[sx1];
++                            const uint32_t rb0 = (((p00 & 0x00FF00FFu) * iwx + (p01 & 0x00FF00FFu) * wx) >> 8) & 0x00FF00FFu;
++                            const uint32_t rb1 = (((p10 & 0x00FF00FFu) * iwx + (p11 & 0x00FF00FFu) * wx) >> 8) & 0x00FF00FFu;
++                            const uint32_t g0  = (((p00 & 0x0000FF00u) * iwx + (p01 & 0x0000FF00u) * wx) >> 8) & 0x0000FF00u;
++                            const uint32_t g1  = (((p10 & 0x0000FF00u) * iwx + (p11 & 0x0000FF00u) * wx) >> 8) & 0x0000FF00u;
++                            const uint32_t rb  = ((rb0 * iwy + rb1 * wy) >> 8) & 0x00FF00FFu;
++                            const uint32_t g   = ((g0  * iwy + g1  * wy) >> 8) & 0x0000FF00u;
++                            scaleRow_[dx] = rb | g;
++                        }
++                    }
+                     const uint64_t b = mach_absolute_time();
+-                    fb_.blitRow(y, srcRow, w, pixelFmt_);
++                    fb_.blitRow(dy, scaleRow_, dstW, pixelFmt_);
+                     statBlit_ += mach_absolute_time() - b;
+                     statRows_++;
++                    anyRowChanged = true;
+                 }
+-                anyRowChanged = true;
+             }
++        } else {
++            const uint32_t rows = mirrorDst ? nvHeight_ : h;
++            const size_t cmpBytes = mirrorDst ? (size_t)nvWidth_ * 4 : rowBytes;
++            for (uint32_t y = 0; (firstFrame_ || newFrame) && y < rows; y++) {
++                const uint32_t *srcRow = reinterpret_cast<const uint32_t *>(srcBuf + (uint64_t)y * nvPitch_);
++                uint32_t       *shdRow = shadow_ ? reinterpret_cast<uint32_t *>(shadow_ + (uint64_t)y * nvPitch_) : nullptr;
++
++                if (firstFrame_ || !shdRow || memcmp(srcRow, shdRow, cmpBytes) != 0) {
++                    if (shdRow) memcpy(shdRow, srcRow, cmpBytes);
++                    if (mirrorDst) memcpy(mirrorDst + (uint64_t)y * nvPitch_, srcRow, cmpBytes);
++                    if (y < h) {
++                        const uint64_t b = mach_absolute_time();
++                        fb_.blitRow(y, srcRow, w, pixelFmt_);
++                        statBlit_ += mach_absolute_time() - b;
++                        statRows_++;
++                    }
++                    anyRowChanged = true;
++                }
++            }
+         }
+         if (anyRowChanged) {
+             if (!framesCopied_) logf("first frame on the panel");
+@@ -716,6 +887,11 @@
+     if (shadow_) IOFreeAligned(shadow_, stagingSize_);
+     shadow_ = staging_ = nullptr;
+     stagingSize_ = 0;
++    if (scaleRow_) { IOFree(scaleRow_, scaleRowBytes_); scaleRow_ = nullptr; scaleRowBytes_ = 0; }
++    if (scaleX0_)  { IOFree(scaleX0_, scaleLutCap_ * sizeof(uint32_t)); scaleX0_ = nullptr; }
++    if (scaleWx_)  { IOFree(scaleWx_, scaleLutCap_ * sizeof(uint16_t)); scaleWx_ = nullptr; }
++    scaleLutCap_ = 0;
++    if (dirtyRows_) { IOFree(dirtyRows_, dirtyRowsCap_); dirtyRows_ = nullptr; dirtyRowsCap_ = 0; }
+ 
+     if (nvfb_) { nvfb_->release(); nvfb_ = nullptr; }
+     if (symScanoutInfo_) { symScanoutInfo_->release(); symScanoutInfo_ = nullptr; }

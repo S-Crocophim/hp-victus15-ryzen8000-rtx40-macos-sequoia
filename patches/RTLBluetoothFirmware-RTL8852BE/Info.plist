@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+    "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key>
+    <string>com.opendev.RTLBluetoothFirmware</string>
+
+    <key>CFBundleName</key>
+    <string>RTLBluetoothFirmware</string>
+
+    <key>CFBundleVersion</key>
+    <string>1.2.0</string>
+
+    <key>CFBundleShortVersionString</key>
+    <string>1.2.0</string>
+
+    <key>CFBundlePackageType</key>
+    <string>KEXT</string>
+
+    <key>CFBundleExecutable</key>
+    <string>RTLBluetoothFirmware</string>
+
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+
+    <!-- Required for OpenCore to inject this kext into the boot kernel
+         collection (same as Lilu et al.). Without it the kext is silently
+         skipped and never matches the device. -->
+    <key>OSBundleRequired</key>
+    <string>Root</string>
+
+    <key>OSBundleLibraries</key>
+    <dict>
+        <key>com.apple.iokit.IOUSBHostFamily</key>
+        <string>1.2</string>
+        <key>com.apple.kpi.iokit</key>
+        <string>16.7</string>
+        <key>com.apple.kpi.libkern</key>
+        <string>16.7</string>
+        <key>com.apple.kpi.mach</key>
+        <string>16.7</string>
+    </dict>
+
+    <key>IOKitPersonalities</key>
+    <dict>
+        <!--
+            Realtek RTL8852BE Bluetooth Radio (VID 0x0BDA = 3034, PID 0xB85C = 47196).
+            Custom IOMatchCategory: coexists with macOS USB Bluetooth stack.
+            bluetoothd (patched by BlueToolFixup) claims the device after upload.
+        -->
+        <key>RTLBluetoothFirmware_RTL8852BE</key>
+        <dict>
+            <key>CFBundleIdentifier</key>
+            <string>com.opendev.RTLBluetoothFirmware</string>
+
+            <key>IOClass</key>
+            <string>RTLBluetoothFirmware</string>
+
+            <key>IOProviderClass</key>
+            <string>IOUSBHostDevice</string>
+
+            <key>idVendor</key>
+            <integer>3034</integer>
+
+            <key>idProduct</key>
+            <integer>47196</integer>
+
+            <key>IOProbeScore</key>
+            <integer>4000</integer>
+
+            <key>IOMatchCategory</key>
+            <string>RTLBluetoothFirmware</string>
+        </dict>
+    </dict>
+</dict>
+</plist>

@@ -1,0 +1,11 @@
+--- a/NVRMFB-patch/build-nvrmfb.sh
++++ b/NVRMFB-patch/build-nvrmfb.sh
+@@ -36,7 +36,7 @@
+         for f in $(cd "$NMP" && ls *.patch | LC_ALL=C sort); do
+             ok=0
+             for root in . src/nvidia-modeset; do
+-                ( cd "$T/$root" && patch -p1 --fuzz=0 --dry-run < "$NMP/$f" >/dev/null 2>&1 && patch -p1 --fuzz=0 --no-backup-if-mismatch < "$NMP/$f" >/dev/null ) && { ok=1; break; }
++                ( cd "$T/$root" && patch -p1 --batch --fuzz=0 --dry-run < "$NMP/$f" >/dev/null 2>&1 && patch -p1 --batch --fuzz=0 --no-backup-if-mismatch < "$NMP/$f" >/dev/null ) && { ok=1; break; }
+             done
+             [ $ok = 1 ] || { rm -rf "$T"; echo "NullMoth $V's $f does not apply to NVIDIA $NEED in $OGKM: remove it or set OGKM= to a pristine tree"; exit 1; }
+             echo "$f" >> "$T/.nm-patches"
