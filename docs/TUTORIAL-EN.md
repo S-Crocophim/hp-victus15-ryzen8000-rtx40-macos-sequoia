@@ -98,7 +98,16 @@ Using [`efi-template/KEXTS-MANIFEST.md`](../efi-template/KEXTS-MANIFEST.md):
      - Network/BT: `RealtekRTL8111`, **`AirportRTW` V2.3.3 Sequoia-native** (for RTL8852BE), `BlueToolFixup` (from BrcmPatchRAM).
      - Leave `PrimeBridge.kext` and `RTLBluetoothFirmware.kext` for Steps 6 & 7 — we build both locally inside macOS!
 
+#### 4.2b USB Port Mapping in Windows (`USBToolBox` — Recommended for Non-Victus Laptops)
+macOS enforces a strict 15-port limit per USB controller. While `UTBDefault.kext` is fine for initial booting, generating a custom `UTBMap.kext` in Windows guarantees your internal Bluetooth, webcam, and USB-A/USB-C ports work reliably:
+1. Download **`Windows.exe`** from [USBToolBox Tool Releases](https://github.com/USBToolBox/tool/releases) and launch it in Windows.
+2. Select **`D` (Discover Ports)** -> plug a USB 2.0 device and a USB 3.0 device into **every** USB-A and USB-C port (flip USB-C both orientations!).
+3. Go back (`B`) -> select **`S` (Select Ports and Build Kext)** -> verify internal devices (Bluetooth & Webcam) are set to type **`255` (Internal)** and keep `<= 15` enabled ports per controller -> press **`K`** to build `UTBMap.kext`.
+4. Place `UTBMap.kext` in `EFI/OC/Kexts/` replacing `UTBDefault.kext` (keep `USBToolBox.kext` loaded before it!).
+
 ### 4.3 Select & Customize `config.plist`
+
+*(For a full breakdown of every `boot-args` flag, see Section 6 of [`efi-template/KEXTS-MANIFEST.md`](../efi-template/KEXTS-MANIFEST.md).)*
 
 Copy the matching template to `EFI/OC/config.plist`:
 - **MUX-less (Optimus) laptop:** start from [`efi-template/config-muxless.plist`](../efi-template/config-muxless.plist)

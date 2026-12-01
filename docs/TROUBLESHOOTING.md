@@ -107,3 +107,33 @@ Every issue listed below was actually encountered, diagnosed at the kernel/binar
 - **Symptom:** System Settings offers an upgrade to macOS 26 Tahoe (or tries to download it in the background).
 - **Root Cause:** Upgrading to macOS 26 breaks unsigned/x86_64 GPU & Wi-Fi kexts (NullMoth, AirportRTW, etc.) and drops Intel/x86_64 compatibility on newer builds.
 - **Fix:** Run `sudo sh scripts/optimize-macos.sh` to disable automatic macOS downloads and major upgrades, and always stay on **macOS 15.x Sequoia** until upstream OpenCore + NullMoth explicitly support newer releases!
+
+---
+
+## 12. Performance Feels Choppy / Battery Drains Quickly When Unplugged (Battery Mode)
+
+- **Symptom:** When running on battery (AC adapter unplugged), UI scrolling feels slightly stuttery (especially with 4K 2x Retina HiDPI active) and battery runtime is shorter (~40–50 W draw on MUX-less RTX laptops).
+- **Root Cause (Hardware VBIOS Limit, NOT macOS CPU Throttling):**
+  - Even though your Ryzen CPU still runs full clocks (~4.2–4.4 GHz), gaming laptops enforce a **hardware VBIOS / Embedded Controller battery power cap** on the NVIDIA RTX GPU the instant the AC adapter is disconnected (protecting the ~52–70 Wh battery from over-current shutdown).
+  - On MUX-less laptops running `PrimeBridge`, the RTX dGPU stays awake continuously to drive the display — combining 4K `3840x2160` HiDPI rendering with battery-capped GPU clocks causes occasional `25–45 ms` frame spikes.
+- **Workaround / Fix:**
+  1. When unplugging for mobile battery use, temporarily disable 2x Retina HiDPI to cut GPU pixel load by 4× (immediately smoother UI + lower power draw):
+     ```sh
+     sh scripts/hidpi.sh off
+     ```
+  2. Re-enable 2x Retina HiDPI in 1 second when plugged back into AC power:
+     ```sh
+     sh scripts/hidpi.sh 1920
+     ```
+  3. *(Optional AC-only boost)* NullMoth 3.1 supports `nvrmtgp=1` in `boot-args` to raise the GPU TGP budget **while on mains/AC power** (it intentionally respects battery safety limits when unplugged).
+
+---
+
+## 13. Laptop Fans Seem Silent / Off in macOS (HP Victus / Gaming Laptops)
+
+- **Symptom:** Fans sound completely off or barely audible during light macOS usage (especially on battery).
+- **Root Cause:** macOS has no native fan-curve driver for HP OMEN/Victus Embedded Controllers (EC). Instead, **your laptop's hardware EC firmware autonomously controls fan speeds** based on real CPU/GPU die temperatures — independent of the OS. When BIOS **`Fan Always On`** is `Disabled`, the EC holds fans at `0 RPM` (passive silent mode) below ~55 °C.
+- **Verification & Fix:**
+  - Under sustained AC load (e.g., compiling or heavy GPU usage for 2–3 minutes), verify warm air exhausts from the rear vents automatically — if fans ramp up on their own, your hardware EC thermal safety is working 100% normally.
+  - If you prefer continuous active airflow in macOS (never `0 RPM`), enter **BIOS (`F10` on HP) -> Configuration -> `Fan Always On` -> `Enabled`**.
+

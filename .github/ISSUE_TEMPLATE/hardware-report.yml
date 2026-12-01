@@ -1,0 +1,59 @@
+name: Hardware Success Report
+description: Report a successful macOS 15 Sequoia install on your AMD Ryzen + NVIDIA RTX laptop
+title: "[Success] <Laptop Model> — <Ryzen CPU> + <RTX GPU>"
+labels: ["hardware-report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for sharing your successful build! Please **never** post your personal SMBIOS serial number, MLB, UUID, or ROM.
+
+  - type: input
+    id: laptop
+    attributes:
+      label: Laptop Brand & Exact Model
+      placeholder: e.g., HP Victus 15-fb2xxx / Lenovo LOQ 15APH8 / ASUS TUF A15
+    validations:
+      required: true
+
+  - type: input
+    id: cpu_gpu
+    attributes:
+      label: CPU (Core Count) & NVIDIA RTX dGPU
+      placeholder: e.g., AMD Ryzen 7 8845HS (8 cores) + RTX 4060 Laptop 8 GB
+    validations:
+      required: true
+
+  - type: dropdown
+    id: mux
+    attributes:
+      label: Display Wiring Architecture
+      options:
+        - MUX-less (Optimus / Hybrid — using PrimeBridge)
+        - MUX Switch (BIOS Discrete / dGPU-only — without PrimeBridge)
+    validations:
+      required: true
+
+  - type: input
+    id: macos_ver
+    attributes:
+      label: macOS Version & OpenCore / NullMoth Versions
+      placeholder: e.g., macOS 15.8.3 Sequoia, OpenCore 1.0.3, NullMoth 3.1
+    validations:
+      required: true
+
+  - type: input
+    id: net_audio
+    attributes:
+      label: Wi-Fi, Bluetooth & Audio Codec (and layout-id)
+      placeholder: e.g., Realtek RTL8852BE (AirportRTW 2.3.3 + RTLBluetoothFirmware), ALC245 (layout-id 11)
+    validations:
+      required: true
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: Extra Tweaks, Quirks, or Notes for Others
+      placeholder: Mention any SSDT changes, USB PID differences, Audio layout-id tested, HiDPI mode, or dual-boot quirks.
+    validations:
+      required: false

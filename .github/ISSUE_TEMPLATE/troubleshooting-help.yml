@@ -1,0 +1,58 @@
+name: Troubleshooting / Help Request
+description: Ask for help with a boot error, GPU/PrimeBridge issue, Wi-Fi/Bluetooth, or dual-boot problem
+title: "[Help] <Short description of issue>"
+labels: ["help-wanted"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before opening an issue, please check `docs/HARDWARE-CHECKLIST.md` and `docs/TROUBLESHOOTING.md`.
+        **Reminder:** Never attach your `config.plist` with personal SMBIOS serials/MLB/UUID/ROM!
+
+  - type: input
+    id: hardware
+    attributes:
+      label: Laptop Model, CPU (Physical Cores), GPU & Wi-Fi/BT Card
+      placeholder: e.g., HP Victus 15-fb2xxx, Ryzen 5 8645HS (6C), RTX 4050, RTL8852BE (10EC:B852 / 0BDA:B85C)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: mux
+    attributes:
+      label: Display Wiring Architecture
+      options:
+        - MUX-less (Optimus / Hybrid)
+        - MUX Switch (BIOS Discrete / dGPU-only)
+        - Not sure
+    validations:
+      required: true
+
+  - type: dropdown
+    id: stage
+    attributes:
+      label: Which Stage Are You Stuck At?
+      options:
+        - Stage 1 — USB Installer / First OpenCore Boot
+        - Stage 2 — NullMoth RTX GPU / PrimeBridge
+        - Stage 3 — Wi-Fi / Bluetooth / Audio
+        - Stage 4 — Retina HiDPI / External Display
+        - Stage 5 — NVMe Dual-Boot Migration / UEFI Boot Entry
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Exact Symptoms & What You Already Tried
+      placeholder: Describe the exact error message, panic photo/text, or behavior.
+    validations:
+      required: true
+
+  - type: textarea
+    id: check_output
+    attributes:
+      label: Output of `sh scripts/check-system.sh` (if booted into macOS) or Verbose Boot Log
+      render: shell
+    validations:
+      required: false

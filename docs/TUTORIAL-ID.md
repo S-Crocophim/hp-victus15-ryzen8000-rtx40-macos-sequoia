@@ -99,7 +99,16 @@ Buka [`efi-template/KEXTS-MANIFEST.md`](../efi-template/KEXTS-MANIFEST.md) dan s
      - Sesuai kartu jaringan/BT kamu: `RealtekRTL8111`, **`AirportRTW` V2.3.3 Sequoia-native** (untuk RTL8852BE), `BlueToolFixup` (dari BrcmPatchRAM).
      - `PrimeBridge.kext` dan `RTLBluetoothFirmware.kext` **belum perlu ada** saat boot installer pertama — keduanya akan kita build langsung di macOS pada Langkah 6 & 7!
 
+#### 4.2b Mapping Port USB di Windows (`USBToolBox` — Disarankan untuk Laptop Non-Victus)
+macOS membatasi maksimal 15 port per USB controller. `UTBDefault.kext` sering cukup untuk boot awal, tetapi membuat `UTBMap.kext` khusus laptopmu di Windows memastikan Webcam, Bluetooth internal, dan semua port USB-A/USB-C bekerja stabil:
+1. Unduh **`Windows.exe`** dari [USBToolBox Tool Releases](https://github.com/USBToolBox/tool/releases) dan jalankan di Windows.
+2. Pilih **`D` (Discover Ports)** -> colokkan flashdisk USB 2.0 dan USB 3.0 satu per satu ke **semua** port USB-A dan USB-C laptopmu (termasuk bolak-balik untuk USB-C!).
+3. Kembali (`B`) -> pilih **`S` (Select Ports and Build Kext)** -> pastikan port internal (Bluetooth & Webcam) bertipe **`255` (Internal)** dan total port aktif `<= 15` -> tekan **`K`** untuk menghasilkan `UTBMap.kext`.
+4. Salin `UTBMap.kext` ke `EFI/OC/Kexts/` menggantikan `UTBDefault.kext` (tetap pertahankan `USBToolBox.kext` di atasnya!).
+
 ### 4.3 Memilih & Menyesuaikan `config.plist`
+
+*(Penjelasan detail setiap flag `boot-args` bisa dilihat di Bagian 6 [`efi-template/KEXTS-MANIFEST.md`](../efi-template/KEXTS-MANIFEST.md).)*
 
 Salin salah satu template ke `EFI/OC/config.plist` (rename menjadi `config.plist`):
 - Laptop **MUX-less (Optimus)**: mulai dari [`efi-template/config-muxless.plist`](../efi-template/config-muxless.plist)

@@ -91,3 +91,30 @@ If your Ryzen CPU has a **different physical core count**, update the 2nd byte o
 | 8 cores | Ryzen 7 8845HS / 7840HS / 7745HX | `08` |
 | 12 cores | Ryzen 9 7845HX | `0C` |
 | 16 cores | Ryzen 9 7945HX | `10` |
+
+---
+
+## 6. OpenCore `boot-args` Reference Table
+
+Understanding what each flag in `NVRAM -> Add -> 7C436110-AB2A-4BBB-A880-FE41995C9F82 -> boot-args` does:
+
+| Flag | MUX-less | MUX (dGPU) | Purpose |
+|---|---|---|---|
+| `keepsyms=1` | Yes | Yes | Prints human-readable kernel symbols if a kernel panic ever occurs |
+| `-vi2c-force-polling` | Yes | Yes | Runs `VoodooI2C` touchpad in reliable polling mode (prevents IRQ hangs on AMD Ryzen laptops) |
+| `npci=0x3000` | Yes | Yes | Prevents PCI resource allocation freezes on AMD motherboards |
+| `amfi_get_out_of_my_way=0x1` & `amfi=0x80` | Yes | Yes | Required alongside `AMFIPass.kext` so unsigned NullMoth / custom kexts load with Sealed SSV intact |
+| `ipc_control_port_options=0` | Yes | Yes | Prevents Chromium/Electron/macOS sandbox IPC crashes with AMFI relaxed |
+| `nvfb=1` & `nvaccel=1` | Yes | Yes | Enables NullMoth NVIDIA framebuffer (`NVRMFB`) and Metal 3 GPU acceleration (`NVAccel`) |
+| `nvfbheads=4` | Yes | Yes | Exposes up to 4 display heads for internal + external HDMI/DP outputs |
+| `-nvkmsnosmooth` | Yes | Yes | Prevents display modeset stutter during NullMoth KMS transitions |
+| `gfxrst=4` | Yes | Yes | Clean GPU framebuffer reset handoff during boot |
+| `xhcinudge=1` | Yes | Yes | Enables 1 ms interrupter polling in `XhciNudge.kext` (fixes AMD Ryzen 7000/8000 USB disconnects/stalls) |
+| `nvfbforce=1` | **Required** | **Omit** | Forces `NVRMFB` to publish a virtual head when no physical dGPU internal eDP is wired (MUX-less only) |
+| `nvcursor=0` | **Required** | **Omit** | Uses software cursor composited into framebuffer so cursor appears through `PrimeBridge` copies |
+| `-nvrmnoflip` | **Required** | **Omit** | Keeps single staging framebuffer for `PrimeBridge` capture (our optional patch re-enables zero-copy flips automatically when an external monitor is plugged in!) |
+| `primehz=<N>` | Optional | Omit | Sets `PrimeBridge` target capture rate to `2×` your forced EDID refresh rate (e.g., `primehz=120` for 60 Hz forced mode, `primehz=144` for 72 Hz forced mode) |
+| `nvfbhidpi=1` | Optional | Optional | Unlocks 2x Retina HiDPI backing resolutions in `NVRMFB` (pairs with `scripts/enable-hidpi.sh` + `scripts/hidpi.sh`) |
+| `nvrmtgp=1` | Optional | Optional | Opt-in NullMoth 3.1 TGP power-budget manager while on AC mains power (respects battery limits when unplugged) |
+| `-v` | Installer only | Installer only | Verbose text boot log during initial setup; remove once stable for a clean Apple-logo boot |
+

@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Read the Full Tutorials First (ID / EN)
+    url: https://github.com/S-Crocophim/hp-victus15-ryzen8000-rtx40-macos-sequoia#full-step-by-step-tutorials
+    about: Check docs/TUTORIAL-ID.md, docs/TUTORIAL-EN.md, and docs/TROUBLESHOOTING.md before opening a new issue.

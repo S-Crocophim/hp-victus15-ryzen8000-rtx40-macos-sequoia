@@ -11,7 +11,7 @@ A complete, reproducible, **zero-OCLP (Sealed System Volume intact)** Hackintosh
 
 ### Live Proof (macOS 15.8.3 Sequoia + RTX 4050 Metal 3 + True Retina 2x HiDPI)
 
-| About This Mac (Serial Redacted) | Internal Panel (`HP Victus Internal FHD` — 2x Retina HiDPI) |
+| About This Mac (Name & Serial Redacted) | Internal Panel (`HP Victus Internal FHD` — 2x Retina HiDPI) |
 | :---: | :---: |
 | <img src="assets/about-this-mac.png" alt="About This Mac — AMD Ryzen 5 8645HS & NVIDIA RTX 4050 on macOS 15.8.3 Sequoia" height="420" /> | <img src="assets/displays-hidpi.png" alt="Displays Settings — HP Victus Internal FHD HiDPI" height="420" /> |
 
@@ -50,6 +50,7 @@ Choose your language for the complete installation, driver build, MUX vs MUX-les
 | **Touchpad & Keyboard** | I2C Precision Touchpad + PS/2 | Working | `VoodooI2C` (`-vi2c-force-polling`) + `VoodooPS2Controller` |
 | **Battery & Brightness** | ACPI EC + Software Dimming | Working | `ECEnabler` + `SMCBatteryManager` + `MonitorControl` |
 | **NVMe & USB** | PCIe Gen4 NVMe + AMD xHCI | Working (Full Speed) | `NVMeFix` + `KernReserveLow.efi` + `XhciNudge` (`xhcinudge=1`) |
+| **Battery Mode & Fans** | VBIOS Battery Cap & Hardware EC | Normal (Hardware-Controlled) | RTX stays awake on MUX-less (~40–50 W); use `hidpi.sh off` on battery & optional BIOS `Fan Always On` ([see Troubleshooting](docs/TROUBLESHOOTING.md#12-performance-feels-choppy--battery-drains-quickly-when-unplugged-battery-mode)) |
 | **Sleep / Hibernate** | Modern Standby (S0ix) | Disabled | S0ix sleep is unstable on AMD+RTX Hackintosh; keep `pmset sleep 0` |
 | **AirDrop / Continuity / Handoff** | Apple Continuity | Not Supported | Requires native Broadcom Wi-Fi/BT hardware |
 
@@ -92,14 +93,15 @@ Plan your drives before touching any partition:
 ├── README.md                          # Project overview & quick links (you are here)
 ├── LICENSE                            # MIT license + GPL-2.0 & third-party notices
 ├── .gitignore                         # Blocks binaries, personal configs, firmware blobs
+├── .github/ISSUE_TEMPLATE/            # Hardware success report & troubleshooting forms
 ├── assets/
-│   ├── about-this-mac.png             # Verified About This Mac screenshot (serial redacted)
+│   ├── about-this-mac.png             # Verified About This Mac screenshot (name & serial redacted)
 │   └── displays-hidpi.png             # Verified Internal FHD Retina HiDPI screenshot
 ├── docs/
 │   ├── TUTORIAL-ID.md                 # Full step-by-step guide (Bahasa Indonesia)
 │   ├── TUTORIAL-EN.md                 # Full step-by-step guide (English)
 │   ├── HARDWARE-CHECKLIST.md          # Pre-flight hardware audit, MUX check & BIOS table
-│   └── TROUBLESHOOTING.md             # 11 real-world issues & verified fixes
+│   └── TROUBLESHOOTING.md             # 13 real-world issues & verified fixes
 ├── efi-template/
 │   ├── config-muxless.plist           # Sanitized OpenCore config for MUX-less laptops
 │   ├── config-mux-dgpu.plist          # Sanitized OpenCore config for MUX dGPU-only laptops
